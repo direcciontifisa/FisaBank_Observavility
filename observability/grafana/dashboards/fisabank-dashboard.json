@@ -1,0 +1,370 @@
+{
+  "__inputs": [],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" }
+  ],
+  "annotations": { "list": [] },
+  "description": "FisaBank API — Observabilidad completa: Performance + Seguridad",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "title": "📊 Performance HTTP",
+      "type": "row"
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 50 },
+            { "color": "red", "value": 200 }
+          ]},
+          "unit": "reqps",
+          "mappings": []
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "id": 1,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "auto", "textMode": "auto", "colorMode": "background" },
+      "title": "Requests / segundo",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(rate(http_requests_total{app=\"fisabank\"}[1m]))",
+        "legendFormat": "req/s"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 0.01 },
+            { "color": "red", "value": 0.05 }
+          ]},
+          "unit": "percentunit",
+          "mappings": []
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "id": 2,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "auto", "textMode": "auto", "colorMode": "background" },
+      "title": "Tasa de error (5xx)",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(rate(http_requests_total{app=\"fisabank\",status_code=~\"5..\"}[5m])) / sum(rate(http_requests_total{app=\"fisabank\"}[5m]))",
+        "legendFormat": "error rate"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 0.2 },
+            { "color": "red", "value": 0.5 }
+          ]},
+          "unit": "s",
+          "mappings": []
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "id": 3,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "auto", "textMode": "auto", "colorMode": "background" },
+      "title": "Latencia p95",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{app=\"fisabank\"}[5m])) by (le))",
+        "legendFormat": "p95"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 5 },
+            { "color": "red", "value": 20 }
+          ]},
+          "unit": "short",
+          "mappings": []
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "id": 4,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "auto", "textMode": "auto", "colorMode": "background" },
+      "title": "Sesiones activas",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "fisabank_active_sessions",
+        "legendFormat": "sesiones"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "5xx" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] },
+          { "matcher": { "id": "byName", "options": "4xx" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }] },
+          { "matcher": { "id": "byName", "options": "2xx" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "id": 5,
+      "options": { "tooltip": { "mode": "multi" } },
+      "title": "Requests por status (req/s)",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "sum(rate(http_requests_total{app=\"fisabank\",status_code=~\"2..\"}[1m]))", "legendFormat": "2xx" },
+        { "datasource": "Prometheus", "expr": "sum(rate(http_requests_total{app=\"fisabank\",status_code=~\"4..\"}[1m]))", "legendFormat": "4xx" },
+        { "datasource": "Prometheus", "expr": "sum(rate(http_requests_total{app=\"fisabank\",status_code=~\"5..\"}[1m]))", "legendFormat": "5xx" }
+      ]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "s", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "id": 6,
+      "title": "Latencia por percentil",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{app=\"fisabank\"}[5m])) by (le))", "legendFormat": "p50 (mediana)" },
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{app=\"fisabank\"}[5m])) by (le))", "legendFormat": "p95" },
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{app=\"fisabank\"}[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
+      "id": 7,
+      "title": "Requests por endpoint",
+      "type": "timeseries",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum by (route) (rate(http_requests_total{app=\"fisabank\"}[1m]))",
+        "legendFormat": "{{route}}"
+      }]
+    },
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
+      "id": 200,
+      "title": "🔐 Seguridad — Autenticación y Amenazas",
+      "type": "row"
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "red", "value": 1 }
+          ]},
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 22 },
+      "id": 8,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "🚨 BOLAs detectados (total)",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(fisabank_bola_access_total)",
+        "legendFormat": "BOLAs"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 1 },
+            { "color": "red", "value": 5 }
+          ]},
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 22 },
+      "id": 9,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "⚠️ Mass Assignments (total)",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(fisabank_mass_assignment_total)",
+        "legendFormat": "mass assign"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 3 },
+            { "color": "red", "value": 10 }
+          ]},
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 22 },
+      "id": 10,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "🔒 Logins fallidos (últimos 5 min)",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(increase(fisabank_login_attempts_total{result!=\"success\"}[5m]))",
+        "legendFormat": "logins fallidos"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [
+            { "color": "green", "value": null },
+            { "color": "red", "value": 1 }
+          ]},
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 22 },
+      "id": 11,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "title": "💥 Excepciones no controladas",
+      "type": "stat",
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "sum(fisabank_unhandled_exceptions_total)",
+        "legendFormat": "excepciones"
+      }]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
+      "id": 12,
+      "title": "Intentos de login por resultado",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "rate(fisabank_login_attempts_total{result=\"success\"}[1m])", "legendFormat": "✓ Exitoso" },
+        { "datasource": "Prometheus", "expr": "rate(fisabank_login_attempts_total{result=\"user_not_found\"}[1m])", "legendFormat": "✗ Usuario no existe" },
+        { "datasource": "Prometheus", "expr": "rate(fisabank_login_attempts_total{result=\"invalid_password\"}[1m])", "legendFormat": "✗ Password incorrecto" }
+      ]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+      "id": 13,
+      "title": "BOLA por tipo de recurso",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "rate(fisabank_bola_access_total{resource=\"contract\"}[1m])", "legendFormat": "Contratos" },
+        { "datasource": "Prometheus", "expr": "rate(fisabank_bola_access_total{resource=\"commission\"}[1m])", "legendFormat": "Comisiones" },
+        { "datasource": "Prometheus", "expr": "rate(fisabank_bola_access_total{resource=\"payment\"}[1m])", "legendFormat": "Pagos" }
+      ]
+    },
+
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 },
+      "id": 300,
+      "title": "💰 Negocio — Comisiones y Pagos",
+      "type": "row"
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 35 },
+      "id": 14,
+      "title": "Comisiones creadas por estado",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "rate(fisabank_commissions_created_total{status=\"pending\"}[5m])", "legendFormat": "pending (normal)" },
+        { "datasource": "Prometheus", "expr": "rate(fisabank_commissions_created_total{status=\"approved\"}[5m])", "legendFormat": "approved (sospechoso — mass assign)" }
+      ]
+    },
+
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 35 },
+      "id": 15,
+      "title": "Distribución de montos de comisiones",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.50, rate(fisabank_commission_amount_cop_bucket[5m]))", "legendFormat": "p50 (mediana)" },
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.95, rate(fisabank_commission_amount_cop_bucket[5m]))", "legendFormat": "p95" }
+      ]
+    }
+
+  ],
+
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "tags": ["fisabank", "observabilidad", "seguridad"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "FisaBank — Observabilidad",
+  "uid": "fisabank-observability-v1",
+  "version": 1
+}

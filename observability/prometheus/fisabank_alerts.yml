@@ -1,0 +1,61 @@
+groups:
+  - name: fisabank_security
+    rules:
+      - alert: BruteForceDetected
+        expr: rate(fisabank_login_attempts_total{result!="success"}[1m]) > 3
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Posible brute force en FisaBank"
+          description: "{{ $value | humanize }} logins fallidos/s. Ver Seq: {app=fisabank} |= [AUTH] LOGIN_FAIL"
+
+      - alert: BolaAccessDetected
+        expr: increase(fisabank_bola_access_total[1m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "BOLA detectado — acceso a recurso ajeno"
+          description: "Recurso: {{ $labels.resource }}. Ver Seq: {app=fisabank} |= [BOLA]"
+
+      - alert: MassAssignmentAttempt
+        expr: increase(fisabank_mass_assignment_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mass Assignment detectado"
+          description: "Campo privilegiado: {{ $labels.field }}"
+
+  - name: fisabank_performance
+    rules:
+      - alert: HighErrorRate
+        expr: >
+          (rate(http_requests_total{app="fisabank",status_code=~"5.."}[2m])
+          / rate(http_requests_total{app="fisabank"}[2m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tasa de error > 5% en FisaBank"
+          description: "{{ $value | humanizePercentage }} de requests fallando con 5xx"
+
+      - alert: HighLatencyP95
+        expr: >
+          histogram_quantile(0.95,
+            rate(http_request_duration_seconds_bucket{app="fisabank"}[5m])) > 0.5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia p95 > 500ms"
+          description: "p95 = {{ $value | humanizeDuration }}"
+
+      - alert: FisaBankApiDown
+        expr: up{job="fisabank-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "FisaBank.Api no responde al scraping"

@@ -1,0 +1,22 @@
+# ================================================================
+# prometheus.yml — FisaBank Observabilidad
+# Arrancar: .\prometheus.exe --config.file=prometheus.yml
+# Abrir:    http://localhost:9090
+# ================================================================
+global:
+  scrape_interval:     5s
+  evaluation_interval: 5s
+
+rule_files:
+  - "fisabank_alerts.yml"
+
+scrape_configs:
+  - job_name: 'fisabank-api'
+    static_configs:
+      - targets: ['localhost:5000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

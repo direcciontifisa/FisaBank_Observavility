@@ -1,0 +1,154 @@
+# ============================================================
+# docker-compose.yml — FisaBank Observabilidad completa
+#
+# Servicios:
+#   fisabank-api  → http://localhost:5000  (la API + /metrics)
+#   seq           → http://localhost:5341  (logs + trazas)
+#   prometheus    → http://localhost:9090  (métricas)
+#   grafana       → http://localhost:3000  (dashboards)
+#
+# Arrancar todo:
+#   docker compose up --build
+#
+# Detener:
+#   docker compose down
+#
+# Ver logs de un servicio:
+#   docker compose logs -f fisabank-api
+#
+# Red interna: los servicios se hablan por nombre, no por localhost
+#   fisabank-api → seq          (Serilog sink)
+#   fisabank-api → seq:5341/ingest/otlp  (trazas OTLP)
+#   prometheus   → fisabank-api:5000/metrics  (scraping)
+#   grafana      → prometheus:9090  (queries PromQL)
+# ============================================================
+
+services:
+
+  # ── FisaBank.Api ─────────────────────────────────────────
+  fisabank-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fisabank-api
+    ports:
+      - "5000:5000"     # API + Swagger
+    environment:
+      # Conexión a Seq — nombre del servicio Docker, no localhost
+      - SEQ_URL=http://seq:5341
+      - SEQ_API_KEY=
+
+      # OpenTelemetry → Seq OTLP
+      - OTEL_ENDPOINT=http://seq:5341/ingest/otlp
+
+      # Base de datos SQLite dentro del contenedor
+      - ConnectionStrings__DefaultConnection=Data Source=/app/fisabank.db
+
+      # JWT
+      - Jwt__Secret=FisaBankSuperSecretKey2026!@#$$%^
+
+      # Entorno
+      - ASPNETCORE_ENVIRONMENT=Development
+    volumes:
+      # Persistir la base de datos entre reinicios
+      - fisabank-db:/app
+      # Logs accesibles desde el host (opcional)
+      - ./logs:/app/logs
+    depends_on:
+      seq:
+        condition: service_healthy
+    networks:
+      - fisabank-net
+    restart: unless-stopped
+
+  # ── Seq — Logs + Trazas ──────────────────────────────────
+  # Seq recibe:
+  #   1. Logs estructurados de Serilog (HTTP POST a :5341)
+  #   2. Trazas OpenTelemetry (OTLP gRPC a :5341/ingest/otlp)
+  # UI en http://localhost:5341
+  seq:
+    image: datalust/seq:latest
+    container_name: fisabank-seq
+    ports:
+      - "5341:80"       # UI web de Seq
+      - "5342:5341"     # Puerto OTLP (trazas OpenTelemetry)
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_NOAUTHENTICATION=true
+    volumes:
+      - seq-data:/data  # persistir logs entre reinicios
+    networks:
+      - fisabank-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Prometheus — Métricas ─────────────────────────────────
+  # Prometheus hace scraping de http://fisabank-api:5000/metrics cada 5s
+  # y guarda los valores en su TSDB local.
+  # UI en http://localhost:9090
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: fisabank-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      # Configuración: qué scraping hacer y reglas de alerta
+      - ./observability/prometheus/prometheus-docker.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/fisabank_alerts.yml:/etc/prometheus/fisabank_alerts.yml:ro
+      # Persistir los datos de métricas entre reinicios
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'    # permite recargar config sin reiniciar
+      - '--log.level=warn'
+    networks:
+      - fisabank-net
+    depends_on:
+      - fisabank-api
+    restart: unless-stopped
+
+  # ── Grafana — Dashboards ──────────────────────────────────
+  # Grafana consulta Prometheus con PromQL y dibuja paneles.
+  # El datasource y el dashboard se cargan automáticamente
+  # desde los archivos de provisioning.
+  # UI en http://localhost:3000  (admin / admin)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: fisabank-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin    # contraseña inicial
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      # Datasource: Prometheus pre-configurado
+      - ./observability/grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      # Dashboard provider: le dice a Grafana dónde buscar dashboards
+      - ./observability/grafana/provisioning/dashboards/fisabank-provider.yml:/etc/grafana/provisioning/dashboards/fisabank-provider.yml:ro
+      # El dashboard JSON con los 15 paneles
+      - ./observability/grafana/dashboards/fisabank-dashboard.json:/var/lib/grafana/dashboards/fisabank-dashboard.json:ro
+      # Persistir configuraciones de Grafana
+      - grafana-data:/var/lib/grafana
+    networks:
+      - fisabank-net
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+# ── Redes ────────────────────────────────────────────────────
+networks:
+  fisabank-net:
+    driver: bridge
+
+# ── Volúmenes ────────────────────────────────────────────────
+volumes:
+  fisabank-db:    # base de datos SQLite de FisaBank
+  seq-data:       # logs y trazas de Seq
+  prometheus-data: # series de tiempo de Prometheus
+  grafana-data:   # configuración de Grafana

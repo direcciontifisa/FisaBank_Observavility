@@ -1,0 +1,34 @@
+# ================================================================
+# prometheus-docker.yml
+#
+# Versión Docker de prometheus.yml.
+# La diferencia clave: los targets usan el nombre del servicio
+# Docker (fisabank-api) en lugar de localhost.
+#
+# Dentro de la red de Docker:
+#   fisabank-api:5000  →  es la API de FisaBank
+#   prometheus:9090    →  es el propio Prometheus (meta-monitoreo)
+# ================================================================
+
+global:
+  scrape_interval:     5s   # cada 5s hace GET /metrics
+  evaluation_interval: 5s   # cada 5s evalúa las reglas de alerta
+
+rule_files:
+  - "/etc/prometheus/fisabank_alerts.yml"
+
+scrape_configs:
+
+  # ── FisaBank.Api ──────────────────────────────────────────
+  # "fisabank-api" es el nombre del servicio en docker-compose.yml
+  # Docker resuelve ese nombre a la IP del contenedor automáticamente
+  - job_name: 'fisabank-api'
+    static_configs:
+      - targets: ['fisabank-api:5000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  # ── Prometheus mismo ──────────────────────────────────────
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
